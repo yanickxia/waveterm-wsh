@@ -1,5 +1,10 @@
 #!/bin/bash
 # WaveTerm WSH 一键安装脚本
+#
+# 使用方法:
+#   curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | bash
+#   curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | VERSION=0.14.3 bash
+#   curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | INSTALL_DIR=/usr/local/bin bash
 
 set -euo pipefail
 
@@ -111,6 +116,7 @@ main() {
     fi
 
     log_info "Installing version: ${version}"
+    log_info "Install directory: ${INSTALL_DIR}"
 
     # 创建安装目录
     mkdir -p "${INSTALL_DIR}"

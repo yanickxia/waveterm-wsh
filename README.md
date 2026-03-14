@@ -6,8 +6,20 @@
 
 ### 一键安装脚本
 
+安装最新版本到 `~/.waveterm/bin/`:
+
 ```bash
-curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | REPO_OWNER=yanickxia bash
+curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | bash
+```
+
+**其他用法：**
+
+```bash
+# 安装指定版本
+curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | VERSION=0.14.3 bash
+
+# 安装到自定义目录
+curl -sSL https://raw.githubusercontent.com/yanickxia/waveterm-wsh/main/scripts/install.sh | INSTALL_DIR=/usr/local/bin bash
 ```
 
 安装后，将 `~/.waveterm/bin` 添加到你的 PATH：
@@ -18,7 +30,7 @@ export PATH="$HOME/.waveterm/bin:$PATH"
 
 ### 手动下载
 
-从 [Releases](https://github.com/yanickxia/waveterm-wsh/releases) 页面下载适合你平台的二进制文件。
+从 [Releases](https://github.com/yanickxia/waveterm-wsh/releases) 页面下载适合你平台的二进制文件，保存为 `wsh` 并放到 PATH 目录中。
 
 ## 支持的平台
 
@@ -53,7 +65,6 @@ export PATH="$HOME/.waveterm/bin:$PATH"
 在仓库设置中配置以下 Secrets：
 
 - `PAT`: 具有 `repo` 权限的 Personal Access Token，用于触发工作流
-
 
 ## 关于
 
