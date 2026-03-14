@@ -1,0 +1,90 @@
+name: Extract and Release WSH Binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'WaveTerm version to extract (e.g., 0.14.3)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  check-release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      exists: ${{ steps.check_release.outputs.exists }}
+    steps:
+      - name: Validate version
+        id: validate
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          # Remove v prefix if present
+          VERSION="${VERSION#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+          # Check if version exists on WaveTerm
+          HTTP_STATUS=$(curl -sSL -w "%{http_code}" -o /dev/null \
+            "https://api.github.com/repos/wavetermdev/waveterm/releases/tags/v${VERSION}")
+          if [ "${HTTP_STATUS}" != "200" ]; then
+            echo "Error: Version v${VERSION} not found on WaveTerm"
+            exit 1
+          fi
+
+      - name: Check if release already exists
+        id: check_release
+        run: |
+          VERSION="${{ steps.validate.outputs.version }}"
+          HTTP_STATUS=$(curl -sSL -w "%{http_code}" -o /dev/null \
+            -H "Authorization: token ${{ github.token }}" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/v${VERSION}")
+          if [ "${HTTP_STATUS}" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  extract:
+    needs: check-release
+    if: needs.check-release.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ar jq file
+
+      - name: Run extract script
+        run: scripts/extract-wsh.sh "${{ needs.check-release.outputs.version }}"
+
+      - name: List extracted files
+        run: |
+          ls -la dist/
+
+      - name: Create release
+        id: create_release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ needs.check-release.outputs.version }}
+          name: WaveTerm WSH v${{ needs.check-release.outputs.version }}
+          body: |
+            WSH binaries extracted from WaveTerm v${{ needs.check-release.outputs.version }}
+
+            Original release: https://github.com/wavetermdev/waveterm/releases/tag/v${{ needs.check-release.outputs.version }}
+          files: dist/wsh-*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  skip:
+    needs: check-release
+    if: needs.check-release.outputs.exists == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip message
+        run: echo "Release v${{ needs.check-release.outputs.version }} already exists, skipping."

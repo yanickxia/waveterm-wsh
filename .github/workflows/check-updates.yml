@@ -1,0 +1,73 @@
+name: Check for WaveTerm Updates
+
+on:
+  schedule:
+    # 每天 UTC 00:00 运行
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get latest WaveTerm release
+        id: waveterm_latest
+        run: |
+          RELEASE_DATA=$(curl -sSL "https://api.github.com/repos/wavetermdev/waveterm/releases/latest")
+          TAG_NAME=$(echo "${RELEASE_DATA}" | jq -r '.tag_name')
+          VERSION="${TAG_NAME#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Check if version exists in this repo
+        id: check_exists
+        run: |
+          VERSION="${{ steps.waveterm_latest.outputs.version }}"
+          HTTP_STATUS=$(curl -sSL -w "%{http_code}" -o /dev/null \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/v${VERSION}")
+          if [ "${HTTP_STATUS}" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Exit if already exists
+        if: steps.check_exists.outputs.exists == 'true'
+        run: |
+          echo "Version v${{ steps.waveterm_latest.outputs.version }} already exists, nothing to do."
+          exit 0
+
+      - name: Trigger extract workflow
+        id: trigger
+        uses: benc-uk/workflow-dispatch@v1
+        with:
+          workflow: extract.yml
+          token: ${{ secrets.PAT }}
+          inputs: |
+            {
+              "version": "${{ steps.waveterm_latest.outputs.version }}"
+            }
+
+      - name: Create issue on failure
+        if: failure()
+        uses: dacbd/create-issue-action@v1
+        with:
+          token: ${{ github.token }}
+          title: "Failed to process WaveTerm update v${{ steps.waveterm_latest.outputs.version }}"
+          body: |
+            Automatic update to WaveTerm v${{ steps.waveterm_latest.outputs.version }} failed.
+
+            Please check the Actions logs for more details.
+
+            **Setup required:**
+            - Make sure the `PAT` secret is configured in repository settings
+            - The PAT should have `repo` scope permissions
+          labels: |
+            bug
+            automation
